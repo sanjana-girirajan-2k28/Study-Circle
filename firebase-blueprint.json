@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with preferences",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "notificationSound": { "type": "string", "description": "Path to notification sound or preset ID" },
+        "notificationTiming": { "type": "number", "description": "Delay in ms for notifications" }
+      },
+      "required": ["displayName", "email"]
+    },
+    "Board": {
+      "title": "Board",
+      "description": "A study board for a specific course and subject",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "course": { "type": "string" },
+        "subject": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "themeTrigger": { "type": "object", "description": "State for the 'Butterfly effect' UI trigger", "properties": {
+          "lastAnsweredNoteId": { "type": "string" },
+          "triggerTime": { "type": "string", "format": "date-time" },
+          "version": { "type": "number" }
+        }},
+        "lastStudyCompletion": { "type": "object", "description": "Trigger for the ripple effect when someone completes a study session", "properties": {
+          "userId": { "type": "string" },
+          "userName": { "type": "string" },
+          "topic": { "type": "string" },
+          "durationMs": { "type": "number" },
+          "triggerTime": { "type": "string", "format": "date-time" }
+        }},
+        "likes": { "type": "number" },
+        "likedBy": { "type": "object", "description": "Map of userId to boolean" }
+      },
+      "required": ["name", "course", "subject", "createdBy", "createdAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A post on the board, either info (yellow) or doubt (pink)",
+      "type": "object",
+      "properties": {
+        "boardId": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "doubt"] },
+        "category": { "type": "string", "enum": ["Resources needed", "Solution to problem", "Advice needed", "None"] },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isResolved": { "type": "boolean" },
+        "links": { "type": "array", "items": { "type": "string" } },
+        "pdfUrl": { "type": "string" },
+        "likes": { "type": "number" },
+        "likedBy": { "type": "object", "description": "Map of userId to boolean" }
+      },
+      "required": ["boardId", "type", "content", "authorId", "createdAt"]
+    },
+    "Answer": {
+      "title": "Answer",
+      "description": "An answer to a doubt note",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string" },
+        "boardId": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "upvotes": { "type": "number" },
+        "downvotes": { "type": "number" },
+        "voters": { "type": "object", "description": "Map of userId to vote type (1 or -1)" }
+      },
+      "required": ["noteId", "boardId", "content", "authorId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Individual user profiles"
+    },
+    "/boards/{boardId}": {
+      "schema": "Board",
+      "description": "Study boards"
+    },
+    "/boards/{boardId}/notes/{noteId}": {
+      "schema": "Note",
+      "description": "Notes within a board"
+    },
+    "/boards/{boardId}/notes/{noteId}/answers/{answerId}": {
+      "schema": "Answer",
+      "description": "Answers to doubt notes"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Study Circle",
+  "description": "A real-time notice board themed app for courses and subjects. Features yellow info notes (links/PDFs) and pink doubt notes with a 'butterfly effect' interaction system. Midnight productivity aesthetic with dark theme and soft neon accents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /users/{userId}
+// Fields:
+//   - displayName: string (required)
+//   - email: string (required, email format)
+//   - photoURL: string (optional)
+//   - notificationSound: string (optional)
+//   - notificationTiming: number (optional)
+//
+// Collection: /boards/{boardId}
+// Fields:
+//   - name: string (required)
+//   - course: string (required)
+//   - subject: string (required)
+//   - createdBy: string (required, UID)
+//   - createdAt: timestamp (required)
+//   - members: list<string> (optional, UIDs)
+//   - likes: number (optional)
+//   - likedBy: map (optional, userId -> bool)
+//   - themeTrigger: map (optional)
+//     - lastAnsweredNoteId: string
+//     - triggerTime: timestamp
+//     - version: number
+//
+// Collection: /boards/{boardId}/notes/{noteId}
+// Fields:
+//   - boardId: string (required)
+//   - type: string (required, 'info' | 'doubt')
+//   - category: string (optional)
+//   - content: string (required)
+//   - authorId: string (required, UID)
+//   - authorName: string (required)
+//   - createdAt: timestamp (required)
+//   - isResolved: bool (optional)
+//   - links: list<string> (optional)
+//   - pdfUrl: string (optional)
+//   - likes: number (optional)
+//   - likedBy: map (optional, userId -> bool)
+//
+// Collection: /boards/{boardId}/notes/{noteId}/answers/{answerId}
+// Fields:
+//   - noteId: string (required)
+//   - boardId: string (required)
+//   - content: string (required)
+//   - authorId: string (required, UID)
+//   - authorName: string (required)
+//   - createdAt: timestamp (required)
+//   - upvotes: number (required)
+//   - downvotes: number (required)
+//   - voters: map<string, number> (optional, userId -> vote)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.authorId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email']) &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             isValidEmail(data.email);
+    }
+
+    function isValidBoard(data) {
+      return data.keys().hasAll(['name', 'course', 'subject', 'createdBy', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.course is string && data.course.size() > 0 &&
+             data.subject is string && data.subject.size() > 0 &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['boardId', 'type', 'content', 'authorId', 'authorName', 'createdAt']) &&
+             data.type in ['info', 'doubt'] &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 2000 &&
+             data.authorId == request.auth.uid;
+    }
+
+    function isValidAnswer(data) {
+      return data.keys().hasAll(['noteId', 'boardId', 'content', 'authorId', 'authorName', 'createdAt', 'upvotes', 'downvotes']) &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 2000 &&
+             data.authorId == request.auth.uid &&
+             data.upvotes is number && data.downvotes is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /boards/{boardId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidBoard(request.resource.data);
+      allow update: if isAuthenticated() && (
+        // Allow liking/unliking
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']) ||
+        // Allow joining or theme triggers
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'themeTrigger']) ||
+        // Creator can edit settings
+        resource.data.createdBy == request.auth.uid
+      );
+      allow delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid;
+    }
+
+    match /boards/{boardId}/notes/{noteId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidNote(request.resource.data);
+      allow update: if isAuthenticated() && (
+        // Allow liking
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']) ||
+        // Author can edit
+        resource.data.authorId == request.auth.uid || 
+        // Resolution status (by board creator or author or members?) - existing ruled only author or resolution
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isResolved'])
+      );
+      allow delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /boards/{boardId}/notes/{noteId}/answers/{answerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidAnswer(request.resource.data);
+      allow update: if isAuthenticated(); // Allow voting
+      allow delete: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+    }
+  }
+}
