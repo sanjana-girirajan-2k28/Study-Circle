@@ -57,8 +57,6 @@ import {
   Home,
   Link as LinkIcon,
   Volume2,
-  VolumeX,
-  Music,
   Clock,
   Layout,
   Trash2,
@@ -140,66 +138,6 @@ export default function App() {
   const [notificationStudy, setNotificationStudy] = useState<StudyCompletionTrigger | null>(null);
   const lastTriggerTime = useRef<number>(0);
   const lastStudyTriggerTime = useRef<number>(0);
-
-  // Background Music Logic
-  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
-  const [currentTrack, setCurrentTrack] = useState<'ambient' | 'success'>('ambient');
-
-  const tracks = {
-    ambient: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3', // Chill Ambient
-    success: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3' // Success Vibe
-  };
-
-  const playMusic = (type: 'ambient' | 'success') => {
-    if (!bgAudioRef.current) {
-      bgAudioRef.current = new Audio(tracks[type]);
-      bgAudioRef.current.volume = 0.2;
-    } else {
-      bgAudioRef.current.src = tracks[type];
-    }
-    
-    bgAudioRef.current.loop = true;
-    
-    if (!isMuted) {
-      bgAudioRef.current.play().catch(() => {
-        console.log("Autoplay blocked by browser. Interaction required.");
-      });
-    }
-    setCurrentTrack(type);
-  };
-
-  const stopMusic = () => {
-    if (bgAudioRef.current) {
-      bgAudioRef.current.pause();
-      bgAudioRef.current = null;
-    }
-  };
-
-  const toggleMute = () => {
-    if (bgAudioRef.current) {
-      if (isMuted) {
-        bgAudioRef.current.play().catch(() => {});
-      } else {
-        bgAudioRef.current.pause();
-      }
-    }
-    setIsMuted(!isMuted);
-  };
-
-  useEffect(() => {
-    if (currentBoard && !bgAudioRef.current) {
-      playMusic('ambient');
-    } else if (!currentBoard) {
-      stopMusic();
-    }
-  }, [currentBoard]);
-
-  useEffect(() => {
-    if (bgAudioRef.current) {
-      bgAudioRef.current.muted = isMuted;
-    }
-  }, [isMuted]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
@@ -295,7 +233,6 @@ export default function App() {
 
     setIsButterflyActive(true);
     setNotificationNote(noteData);
-    playMusic('success');
     
     // Play custom sound if set
     if (profile?.notificationSound !== 'none') {
@@ -305,7 +242,6 @@ export default function App() {
 
     setTimeout(() => {
       setIsButterflyActive(false);
-      playMusic('ambient');
     }, 10000); // 10 seconds of butterfly effect
 
     setTimeout(() => {
@@ -316,7 +252,6 @@ export default function App() {
   const activateStudyRippleEffect = (completion: StudyCompletionTrigger) => {
     setIsRippleActive(true);
     setNotificationStudy(completion);
-    playMusic('success');
     
     // Play custom sound if set
     if (profile?.notificationSound !== 'none') {
@@ -326,7 +261,6 @@ export default function App() {
 
     setTimeout(() => {
        setIsRippleActive(false);
-       playMusic('ambient');
     }, 4000);
 
     setTimeout(() => {
@@ -769,13 +703,6 @@ export default function App() {
                 </button>
                 <button onClick={() => setShowSettings(true)} className="text-text-dim text-[18px] hover:text-text-primary transition-colors">
                   ⚙
-                </button>
-                <button 
-                  onClick={toggleMute} 
-                  className="text-text-dim hover:text-text-primary transition-all p-1.5 rounded-xl hover:bg-white/5"
-                  title={isMuted ? "Unmute Ambient" : "Mute Ambient"}
-                >
-                  {isMuted ? <VolumeX className="w-5 h-5" /> : <Music className="w-5 h-5 text-accent-cyan" />}
                 </button>
               </div>
             </header>
